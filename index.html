@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0A10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Smart Expense Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'base': '#0B0A10',
+            'elevated': '#13111C',
+            'floating': '#1C1829',
+            'accent': '#8B5CF6',
+            'accent-hover': '#7C3AED',
+            'accent-secondary': '#6366F1',
+            'success': '#34D399',
+            'danger': '#F87171',
+            'warning': '#FBBF24',
+            'txt': '#F1F0F5',
+            'txt-secondary': '#9892A6',
+            'txt-tertiary': '#5D576B',
+            'glass': 'rgba(255,255,255,0.04)',
+            'glass-border': 'rgba(255,255,255,0.08)',
+          },
+          fontFamily: {
+            'display': ['"Inter"', 'system-ui', 'sans-serif'],
+            'body': ['"Inter"', 'system-ui', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="bg-base text-txt font-body min-h-screen" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem);">
+
+  <!-- SVG Noise Filter (hidden) -->
+  <svg class="hidden" aria-hidden="true">
+    <defs>
+      <filter id="noise">
+        <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/>
+        <feColorMatrix type="saturate" values="0"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Install Banner (shown when PWA install is available) -->
+  <div id="install-banner" class="hidden max-w-lg mx-auto px-4 pt-2">
+    <div class="glass-card shadow-floating p-4 flex items-center gap-3">
+      <img src="icons/icon-192.png" alt="" class="w-10 h-10 rounded-xl">
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-semibold text-txt">Install Expense Tracker</p>
+        <p class="text-[12px] text-txt-secondary">Add to home screen for quick access</p>
+      </div>
+      <button id="btn-install" class="btn-primary px-4 py-2 text-sm shrink-0">Install</button>
+      <button id="btn-dismiss-install" class="p-1.5 rounded-lg text-txt-tertiary hover:text-txt-secondary transition-opacity duration-200" aria-label="Dismiss">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ============ HOME VIEW ============ -->
+  <div id="view-home" class="max-w-lg mx-auto px-4">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between pt-6 pb-4">
+      <h1 class="text-[28px] font-bold tracking-[-0.03em] leading-tight">Expenses</h1>
+    </header>
+
+    <!-- Quick Input Bar -->
+    <div class="sticky top-0 z-30 pt-1 pb-3 bg-base">
+      <label for="expense-input" class="sr-only">Enter expense</label>
+      <div class="relative">
+        <input
+          id="expense-input"
+          type="text"
+          inputmode="text"
+          placeholder='e.g. "shawarma 4500" or "uber 3.2k yesterday"'
+          autocomplete="off"
+          class="w-full bg-elevated border border-glass-border rounded-2xl px-4 py-3.5 pr-20 text-[15px] text-txt placeholder:text-txt-tertiary font-medium"
+        >
+        <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <button id="btn-clear-input" class="p-1.5 rounded-lg text-txt-tertiary hover:text-txt-secondary transition-opacity duration-200 hidden" aria-label="Clear input">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+          <button id="btn-add" class="bg-accent hover:bg-accent-hover rounded-xl px-3 py-2 text-white text-sm font-semibold transition-transform duration-200 active:scale-95 opacity-0 pointer-events-none" aria-label="Add expense">
+            Add
+          </button>
+        </div>
+      </div>
+      <!-- Parse Preview -->
+      <div id="parse-preview" class="hidden-preview mt-2 px-1 text-[13px] text-txt-secondary flex items-center gap-2 h-5">
+        <span id="preview-text"></span>
+      </div>
+      <!-- Quick-Add Chips -->
+      <div id="quick-chips" class="flex items-center gap-2 mt-2 overflow-x-auto no-scrollbar"></div>
+    </div>
+
+    <!-- Search/Filter Bar (shown when expenses exist) -->
+    <div id="search-bar" class="hidden mb-4">
+      <label for="search-input" class="sr-only">Search expenses</label>
+      <div class="relative">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-txt-tertiary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Search expenses..."
+          autocomplete="off"
+          class="w-full bg-elevated border border-glass-border rounded-xl pl-9 pr-4 py-2.5 text-[13px] text-txt placeholder:text-txt-tertiary"
+        >
+      </div>
+    </div>
+
+    <!-- Insights Section -->
+    <section id="insights-section" class="insights-bg noise-overlay rounded-2xl p-4 mb-6 space-y-3">
+      <h2 class="text-sm font-semibold text-txt-secondary tracking-wide uppercase mb-3">This Week</h2>
+
+      <div class="grid grid-cols-2 gap-3">
+        <!-- Today's Spend -->
+        <div class="glass-card-sm shadow-card p-4">
+          <p class="text-[11px] font-medium text-txt-tertiary uppercase tracking-wider mb-1">Today</p>
+          <p id="insight-today" class="text-xl font-bold tracking-[-0.02em]">₦0</p>
+        </div>
+
+        <!-- Week Total -->
+        <div class="glass-card-sm shadow-card p-4">
+          <p class="text-[11px] font-medium text-txt-tertiary uppercase tracking-wider mb-1">This Week</p>
+          <p id="insight-week" class="text-xl font-bold tracking-[-0.02em]">₦0</p>
+          <p id="insight-week-change" class="text-[11px] font-medium mt-0.5 hidden"></p>
+        </div>
+
+        <!-- Top Category -->
+        <div class="glass-card-sm shadow-card p-4">
+          <p class="text-[11px] font-medium text-txt-tertiary uppercase tracking-wider mb-1">Top Category</p>
+          <p id="insight-top-cat" class="text-sm font-semibold">—</p>
+        </div>
+
+        <!-- Weekly Target / Streak -->
+        <div class="glass-card-sm shadow-card p-4">
+          <p class="text-[11px] font-medium text-txt-tertiary uppercase tracking-wider mb-1">Budget</p>
+          <p id="insight-budget" class="text-sm font-semibold">Not set</p>
+          <div id="insight-progress-wrap" class="hidden mt-2">
+            <div class="progress-track h-1.5">
+              <div id="insight-progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nudge -->
+      <div id="insight-nudge" class="hidden text-center text-[12px] text-warning font-medium pt-2"></div>
+    </section>
+
+    <!-- Transaction List -->
+    <section id="transactions-section" class="space-y-4 mb-6"></section>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden flex flex-col items-center justify-center text-center py-16 px-4">
+      <div class="w-16 h-16 rounded-2xl bg-elevated flex items-center justify-center mb-4">
+        <span class="text-3xl">💰</span>
+      </div>
+      <h3 class="text-lg font-semibold mb-2">No expenses yet</h3>
+      <p class="text-txt-secondary text-sm leading-relaxed max-w-[280px]">
+        Type your first expense above.<br>
+        Try <span class="text-accent font-medium">"lunch 2500"</span> or <span class="text-accent font-medium">"uber 1.5k yesterday"</span>
+      </p>
+    </div>
+
+    <!-- Spacer for bottom of list -->
+    <div id="list-spacer" class="hidden h-4"></div>
+  </div>
+
+  <!-- ============ SETTINGS VIEW ============ -->
+  <div id="view-settings" class="hidden max-w-lg mx-auto px-4">
+
+    <!-- Header -->
+    <header class="pt-6 pb-6">
+      <h1 class="text-[22px] font-bold tracking-[-0.03em]">Settings</h1>
+    </header>
+
+    <!-- Weekly Target -->
+    <div class="glass-card shadow-card p-5 mb-4">
+      <h3 class="text-[15px] font-semibold mb-1">Weekly Spending Target</h3>
+      <p class="text-[12px] text-txt-secondary mb-4">Set a budget to track your weekly spending</p>
+      <div class="flex gap-3">
+        <div class="relative flex-1">
+          <span class="absolute left-4 top-1/2 -translate-y-1/2 text-txt-tertiary text-sm font-medium">₦</span>
+          <input
+            id="input-weekly-target"
+            type="number"
+            placeholder="e.g. 50000"
+            class="settings-input pl-8"
+          >
+        </div>
+        <button id="btn-save-target" class="btn-primary px-5">Save</button>
+      </div>
+    </div>
+
+    <!-- Data Management -->
+    <div class="glass-card shadow-card p-5 mb-4">
+      <h3 class="text-[15px] font-semibold mb-1">Data Management</h3>
+      <p class="text-[12px] text-txt-secondary mb-4">Export, back up, or restore your expense data</p>
+      <div class="space-y-3">
+        <button id="btn-export-csv-settings" class="btn-ghost w-full flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Export as CSV
+        </button>
+        <button id="btn-backup" class="btn-ghost w-full flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+          Back Up Data (JSON)
+        </button>
+        <button id="btn-restore" class="btn-ghost w-full flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
+          </svg>
+          Restore from Backup
+        </button>
+        <input id="file-restore" type="file" accept=".json" class="hidden">
+      </div>
+    </div>
+
+    <!-- Clear Data -->
+    <div class="glass-card shadow-card p-5 mb-4">
+      <h3 class="text-[15px] font-semibold mb-1">Danger Zone</h3>
+      <p class="text-[12px] text-txt-secondary mb-4">Permanently delete all expense data</p>
+      <button id="btn-clear-data" class="btn-danger w-full flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+        </svg>
+        Clear All Data
+      </button>
+    </div>
+
+    <!-- About -->
+    <div class="glass-card shadow-card p-5 mb-8">
+      <h3 class="text-[15px] font-semibold mb-1">About</h3>
+      <p class="text-[13px] text-txt-secondary leading-relaxed">
+        Smart Expense Tracker v1.0<br>
+        A local-first, zero-login expense tracker.<br>
+        All data stored on your device.
+      </p>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM TAB BAR ============ -->
+  <nav id="tab-bar" class="fixed bottom-0 inset-x-0 z-40 flex items-center justify-center gap-1 px-6 pt-2 pb-2">
+    <button data-view="home" class="active flex-1 flex flex-col items-center gap-1 py-2 rounded-xl">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+      </svg>
+      <span class="text-[11px] font-medium">Home</span>
+    </button>
+    <button data-view="settings" class="flex-1 flex flex-col items-center gap-1 py-2 rounded-xl">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+      </svg>
+      <span class="text-[11px] font-medium">Settings</span>
+    </button>
+  </nav>
+
+  <!-- ============ UNDO TOAST ============ -->
+  <div id="undo-toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 glass-card shadow-floating px-5 py-3 flex items-center gap-3 text-sm font-medium">
+    <span>Expense deleted</span>
+    <button id="undo-btn" class="text-accent font-semibold hover:text-accent-hover transition-opacity duration-200">Undo</button>
+    <span id="undo-timer" class="text-txt-tertiary text-[12px] tabular-nums">5s</span>
+  </div>
+
+  <!-- ============ CONFIRMATION MODAL ============ -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div class="modal-overlay absolute inset-0" id="modal-overlay"></div>
+    <div class="modal-content shadow-floating relative z-10 w-full max-w-sm p-6">
+      <h3 id="modal-title" class="text-lg font-bold mb-2"></h3>
+      <p id="modal-message" class="text-sm text-txt-secondary mb-6"></p>
+      <div class="flex gap-3">
+        <button id="modal-cancel" class="btn-ghost flex-1">Cancel</button>
+        <button id="modal-confirm" class="btn-danger flex-1">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+
+  <!-- Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/expense-tracker/sw.js', { scope: '/expense-tracker/' })
+        .then(reg => console.log('SW registered:', reg.scope))
+        .catch(err => console.warn('SW registration failed:', err));
+    }
+  </script>
+</body>
+</html>
