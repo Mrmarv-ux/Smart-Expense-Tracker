@@ -484,6 +484,7 @@
         insightWeekChange: document.getElementById('insight-week-change'),
         insightTopCat: document.getElementById('insight-top-cat'),
         insightBudget: document.getElementById('insight-budget'),
+        budgetCard: document.getElementById('budget-card'),
         insightProgressWrap: document.getElementById('insight-progress-wrap'),
         insightProgressBar: document.getElementById('insight-progress-bar'),
         insightNudge: document.getElementById('insight-nudge'),
@@ -536,6 +537,15 @@
 
       // Undo
       this.els.undoBtn.addEventListener('click', () => this.undoDelete());
+
+      // Budget card → navigate to Settings
+      this.els.budgetCard.addEventListener('click', () => {
+        this.switchView('settings');
+        setTimeout(() => {
+          this.els.inputWeeklyTarget.focus();
+          this.els.inputWeeklyTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+      });
 
       // Settings
       this.els.btnSaveTarget.addEventListener('click', () => this.saveWeeklyTarget());
@@ -843,14 +853,27 @@
         selector.appendChild(opt);
       });
 
-      // Position relative to pill
-      pillEl.style.position = 'relative';
-      pillEl.parentElement.style.position = 'relative';
-      pillEl.parentElement.appendChild(selector);
-      selector.style.position = 'absolute';
-      selector.style.top = '100%';
-      selector.style.left = '0';
-      selector.style.marginTop = '4px';
+      // Position fixed on body so it floats above all transaction rows
+      document.body.appendChild(selector);
+      selector.style.position = 'fixed';
+      selector.style.zIndex = '9999';
+
+      const rect = pillEl.getBoundingClientRect();
+      selector.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 200)) + 'px';
+
+      // Open downward by default; upward if not enough space below (260px for dropdown + tab bar)
+      const tabBarHeight = 80;
+      const spaceBelow = window.innerHeight - rect.bottom - tabBarHeight;
+      if (spaceBelow < 260) {
+        // Open upward — also clamp so it doesn't go above viewport
+        const bottomPos = window.innerHeight - rect.top + 4;
+        selector.style.bottom = bottomPos + 'px';
+        selector.style.top = 'auto';
+        selector.style.maxHeight = Math.min(240, window.innerHeight - bottomPos - 8) + 'px';
+      } else {
+        selector.style.top = (rect.bottom + 4) + 'px';
+        selector.style.bottom = 'auto';
+      }
     },
 
     closeCategorySelector() {
@@ -942,15 +965,15 @@
         const remaining = data.weeklyTarget - data.weekTotal;
         const isOver = remaining < 0;
         if (isOver) {
-          this.els.insightBudget.innerHTML = `<span class="text-danger">${formatNaira(Math.abs(remaining))}</span><br><span class="text-[11px] text-txt-tertiary font-normal">over ${formatNaira(data.weeklyTarget)} budget</span>`;
+          this.els.insightBudget.innerHTML = `<span class="text-danger">${formatNaira(Math.abs(remaining))}</span><br><span class="text-[11px] text-txt-tertiary font-normal">over ${formatNaira(data.weeklyTarget)} weekly</span>`;
         } else {
-          this.els.insightBudget.innerHTML = `${formatNaira(remaining)}<br><span class="text-[11px] text-txt-tertiary font-normal">left of ${formatNaira(data.weeklyTarget)}</span>`;
+          this.els.insightBudget.innerHTML = `${formatNaira(remaining)}<br><span class="text-[11px] text-txt-tertiary font-normal">left of ${formatNaira(data.weeklyTarget)} weekly</span>`;
         }
         this.els.insightProgressWrap.classList.remove('hidden');
         this.els.insightProgressBar.style.width = Math.min(data.weeklyProgress, 100) + '%';
         this.els.insightProgressBar.classList.toggle('over-budget', isOver);
       } else {
-        this.els.insightBudget.textContent = 'Not set';
+        this.els.insightBudget.innerHTML = '<span class="text-txt-tertiary text-[12px]">Tap to set</span>';
         this.els.insightProgressWrap.classList.add('hidden');
       }
 

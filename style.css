@@ -357,8 +357,8 @@ body {
 
 /* --- Category Selector (dropdown) --- */
 .category-selector {
-  position: absolute;
-  z-index: 50;
+  position: fixed;
+  z-index: 9999;
   background: var(--bg-floating);
   border: 1px solid var(--border-glass);
   border-radius: 12px;
